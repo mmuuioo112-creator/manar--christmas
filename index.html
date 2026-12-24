@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manar Christmas</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,600&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:linear-gradient(#eceee9,#bfc5bc);color:#1b3026;font-family:Tajawal,sans-serif;text-align:center;overflow-x:hidden}
+main{max-width:460px;margin:auto;padding:16px}
+h1{font:italic 600 2.8rem 'Cormorant Garamond',serif;margin:8px 0}
+svg{width:100%;display:block}
+button{font:700 1.05rem Tajawal,sans-serif;background:#1b3026;color:#fff;border:0;border-radius:99px;padding:14px;width:100%;cursor:pointer}
+button:disabled{opacity:.5}
+dialog{border:0;border-radius:20px;width:min(92vw,400px);padding:20px;background:#f7f7f2;color:inherit}
+dialog::backdrop{background:#1b302699}
+input,textarea{width:100%;font:1rem Tajawal,sans-serif;padding:12px;margin-bottom:10px;border:1px solid #9aa59c;border-radius:12px}
+.close{background:none;color:#1b3026;margin-top:4px}
+.snow{position:fixed;top:-10px;width:5px;height:5px;border-radius:50%;background:#fff;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(105vh)}}
+.g{animation:drop .8s ease-out backwards}
+@keyframes drop{from{opacity:0;transform:translateY(-120px)}}
+@media(prefers-reduced-motion:reduce){.snow{display:none}.g{animation:none}}
+</style>
+</head>
+<body>
+<main>
+<h1 dir="ltr">Manar Christmas</h1>
+<svg id="tree" viewBox="0 0 400 440" role="img" aria-label="شجرة كريسماس وهدايا"></svg>
+<p id="count"></p>
+<button id="open">🎁 اترك هديتك</button>
+<p id="status" role="status">رسالتك سرية، ما يقرأها غير منار.</p>
+</main>
+<dialog id="box">
+<form id="form">
+<h2>هديتك لمنار</h2>
+<input id="name" placeholder="اسمك" maxlength="40" required>
+<textarea id="text" rows="5" placeholder="اكتب معايدتك" maxlength="600" required></textarea>
+<p id="err" role="alert"></p>
+<button id="send">إرسال الهدية</button>
+<button type="button" class="close" onclick="box.close()">إلغاء</button>
+</form>
+</dialog>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getFirestore,collection,doc,writeBatch,serverTimestamp,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ===== الصق إعدادات Firebase هنا =====
+const firebaseConfig = {
+  apiKey: "AIzaSyCTz0AiEKfolOzWxoLgILqSfH31vBFkMGk",
+  authDomain: "manar-aaa6c.firebaseapp.com",
+  projectId: "manar-aaa6c",
+  appId: "1:234680802414:web:9661f41f1ad4cc5bbe5a7f"
+};
+// ====================================
+
+const $=id=>document.getElementById(id);
+const svg=$("tree"), NS="http://www.w3.org/2000/svg";
+function el(tag,a,parent=svg){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);parent.appendChild(e);return e}
+
+el("ellipse",{cx:200,cy:385,rx:195,ry:50,fill:"#f4f3ea"});
+el("rect",{x:185,y:310,width:30,height:60,rx:5,fill:"#4a3328"});
+const balls=["#d9a441","#c4573f","#6f9a5b","#eee9e0"];
+for(let i=6;i>=0;i--){
+  const y=80+i*40, w=28+i*18;
+  el("path",{d:`M${200-w*.45} ${y-24} L${200+w*.45} ${y-24} L${200+w} ${y+14} Q200 ${y+34} ${200-w} ${y+14}Z`,fill:i%2?"#66487a":"#745489"});
+  for(let j=0;j<=i+2;j++){
+    const t=j/(i+2)*2-1, x=200+t*w*.9, by=y+17+(1-t*t)*8;
+    el("circle",{cx:x,cy:by,r:j%2?6:3,fill:j%2?balls[(i+j)%4]:"#ffe9a8"});
+  }
+}
+el("path",{d:"M200 22l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z",fill:"#c99a2e"});
+
+const colors=["#d98c98","#9d93c4","#a8362f","#2f3f5c","#efe6d2","#b88a2c"];
+const layer=el("g",{}), shown=new Set();
+function addGift(id,c){
+  if(shown.has(id))return; shown.add(id);
+  const n=shown.size-1;
+  if(n>=60)return;
+  // توزيع ثابت للهدايا حول قاعدة الشجرة
+  const x=30+((n*137.5)%340), row=n%3, s=24+(n%4)*3, y=360+row*18-s/2;
+  const g=el("g",{class:"g"},layer);
+  el("rect",{x:x-s/2,y,width:s,height:s,rx:3,fill:colors[c%6]},g);
+  el("rect",{x:x-s/2-2,y,width:s+4,height:7,rx:2,fill:colors[c%6],stroke:"#0003"},g);
+  el("rect",{x:x-2.5,y,width:5,height:s,fill:"#f3d37a"},g);
+  el("path",{d:`M${x} ${y}q-14 -13 -9 0zM${x} ${y}q14 -13 9 0z`,fill:"#f3d37a"},g);
+}
+const setCount=n=>$("count").textContent=`عدد الهدايا تحت الشجرة: ${n}`;
+
+for(let i=0;i<30;i++){
+  const s=document.createElement("i");s.className="snow";
+  s.style.cssText=`left:${Math.random()*100}vw;animation-duration:${6+Math.random()*8}s;animation-delay:-${Math.random()*10}s`;
+  document.body.appendChild(s);
+}
+
+let db=null;
+if(!firebaseConfig.apiKey.startsWith("PUT_")){
+  db=getFirestore(initializeApp(firebaseConfig));
+  onSnapshot(collection(db,"gifts"),snap=>{snap.forEach(d=>addGift(d.id,d.data().c));setCount(snap.size)},
+    ()=>$("status").textContent="تعذر تحميل الهدايا، حدّث الصفحة.");
+}else{
+  for(let i=0;i<9;i++)addGift("demo"+i,i);
+  $("status").textContent="وضع التجربة: اربط Firebase حتى توصلك الرسائل.";
+}
+
+$("open").onclick=()=>{$("err").textContent="";$("box").showModal()};
+$("form").onsubmit=async e=>{
+  e.preventDefault();
+  const name=$("name").value.trim(), text=$("text").value.trim();
+  if(!name||!text){$("err").textContent="اكتب اسمك ومعايدتك.";return}
+  if(!db){$("err").textContent="الموقع بعده ما مربوط بـ Firebase، الرسالة ما انرسلت.";return}
+  $("send").disabled=true;
+  try{
+    const ref=doc(collection(db,"messages")), batch=writeBatch(db);
+    batch.set(ref,{name,text,at:serverTimestamp()});
+    batch.set(doc(db,"gifts",ref.id),{c:Math.floor(Math.random()*6),at:serverTimestamp()});
+    await batch.commit();
+    $("form").reset();$("box").close();
+    $("status").textContent="وصلت هديتك 🎄";
+  }catch{$("err").textContent="ما انرسلت، تأكد من الإنترنت وحاول مرة ثانية."}
+  $("send").disabled=false;
+};
+</script>
+</body>
+</html>

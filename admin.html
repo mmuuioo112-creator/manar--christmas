@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>هدايا منار</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:520px;min-height:100vh;padding:20px;background:#e6e9e3;color:#1b3026;font-family:Tahoma,sans-serif}
+input,button{width:100%;padding:12px;margin-bottom:10px;border-radius:12px;border:1px solid #9aa59c;font:inherit}
+button{background:#1b3026;color:#fff;cursor:pointer}
+article{background:#fff;border-radius:16px;padding:16px;margin-bottom:12px;border-inline-start:8px solid #745489}
+article p{white-space:pre-wrap;overflow-wrap:anywhere}
+article button{width:auto;margin:0 0 0 0;padding:6px 14px;background:none;color:#a8362f}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<h1>🎁 هداياي</h1>
+<form id="login">
+<input id="email" type="email" placeholder="الإيميل" required>
+<input id="pass" type="password" placeholder="كلمة السر" required>
+<button>دخول</button>
+</form>
+<p id="status" role="status"></p>
+<section id="panel" hidden>
+<button id="out">تسجيل خروج</button>
+<div id="list"></div>
+</section>
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,collection,doc,query,orderBy,onSnapshot,writeBatch} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ===== نفس الإعدادات الموجودة في index.html =====
+const firebaseConfig = {
+  apiKey: "AIzaSyCTz0AiEKfolOzWxoLgILqSfH31vBFkMGk",
+  authDomain: "manar-aaa6c.firebaseapp.com",
+  projectId: "manar-aaa6c",
+  appId: "1:234680802414:web:9661f41f1ad4cc5bbe5a7f"
+};
+// ===============================================
+
+const $=id=>document.getElementById(id);
+if(firebaseConfig.apiKey.startsWith("PUT_")){
+  $("status").textContent="الصق إعدادات Firebase داخل الملف أولاً.";
+  $("login").onsubmit=e=>e.preventDefault();
+}else{
+  const app=initializeApp(firebaseConfig), auth=getAuth(app), db=getFirestore(app);
+  let stop;
+  $("login").onsubmit=async e=>{
+    e.preventDefault();$("status").textContent="جاري الدخول…";
+    try{await signInWithEmailAndPassword(auth,$("email").value,$("pass").value)}
+    catch{$("status").textContent="الإيميل أو كلمة السر غلط."}
+  };
+  $("out").onclick=()=>signOut(auth);
+  onAuthStateChanged(auth,user=>{
+    stop?.();$("list").replaceChildren();
+    $("login").hidden=!!user;$("panel").hidden=!user;$("status").textContent="";
+    if(!user)return;
+    stop=onSnapshot(query(collection(db,"messages"),orderBy("at","desc")),snap=>{
+      $("status").textContent=`عدد الهدايا: ${snap.size}`;
+      $("list").replaceChildren(...snap.docs.map(d=>{
+        const m=d.data(), card=document.createElement("article");
+        const add=(tag,t)=>{const x=document.createElement(tag);x.textContent=t;card.appendChild(x);return x};
+        add("h3",m.name);add("p",m.text);
+        add("small",m.at?.toDate().toLocaleString("ar-IQ")??"");
+        add("button","حذف").onclick=async()=>{
+          if(!confirm("تحذف هاي الهدية؟"))return;
+          const b=writeBatch(db);b.delete(d.ref);b.delete(doc(db,"gifts",d.id));await b.commit();
+        };
+        return card;
+      }));
+    },()=>$("status").textContent="هذا الحساب ما عنده صلاحية. تأكد من الـ UID في القواعد.");
+  });
+}
+</script>
+</body>
+</html>
